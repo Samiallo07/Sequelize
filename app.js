@@ -5,10 +5,10 @@ const cors = require("cors");
 // TODO: Workshop Part 1: import your db connection from ./db once it's wired up.
 const db = require("./db");
 // TODO: Workshop Part 2: import your Book model from ./models/Book once it's defined.
-const Book = require("./models/book");
+const {Book, Review} = require("./models");
 
 const app = express();
-const PORT = 8080;
+const PORT = process.env.PORT || 8080;
 
 // middleware ---------------------------------------
 app.use(express.json()); // lets the server read JSON sent in a request body (req.body)
@@ -46,13 +46,15 @@ app.get("/api/books",async (request, response, next) => {
 // TODO: Workshop: swap `.find()` for the Book method that looks up by primary key.
 // It returns null when nothing matches — your 404 check below still applies.
 app.get("/api/books/:id", async (request, response, next) => {
- const book = await Book.findByPk(req.params.id);
+ const book = await Book.findByPk(request.params.id, {
+  include:Review
+ });
 
   if (!book) {
-    return res.status(404).json({ error: "Book not found" });
+    return response.status(404).json({ error: "Book not found" });
   }
 
-  res.json(book);
+  response.json(book);
   
   // try {
   //   const id = Number(request.params.id); // request.params.id is always a string — Number() makes it comparable
@@ -73,8 +75,8 @@ app.get("/api/books/:id", async (request, response, next) => {
 // directly from req.body. nextId goes away — the database assigns the id now.
 app.post("/api/books",async (request, response, next) => {
 
-   const book = await Book.create(req.body);
-  res.status(201).json(book);
+   const book = await Book.create(request.body);
+  response.status(201).json(book);
   // try {
   //   const { title, author, genre } = request.body;
 
@@ -95,18 +97,48 @@ app.post("/api/books",async (request, response, next) => {
   // }
 });
 
+app.post("/api/books",async (request, response, next) => {
+
+   const book = await Book.create(request.body);
+  response.status(201).json(book);
+});
+
+//part 4
+app.post("/api/books/:bookId/reviews", async(req, res)=>{
+  try {
+     console.log("REVIEW ROUTE HIT");
+ const {reviewer,rating,comment}=req.body
+ const {bookId}=req.params;
+
+ const review= await Review.create({
+  reviewer,
+  rating,
+  comment,
+  bookId
+ });
+  res.status(201).json(review);
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      error: error.message,
+    });
+  }
+
+});
+
 // Part 6: PATCH an existing book — only changes the fields that were sent
 // TODO: Workshop: find the book the same Sequelize way as the GET-one route above,
 // then call the instance method that updates it in place with req.body.
 app.patch("/api/books/:id",async (request, response, next) => {
-   const book = await Book.findByPk(req.params.id);
+   const book = await Book.findByPk(request.params.id);
 
   if (!book) {
-    return res.status(404).json({ error: "Book not found" });
+    return response.status(404).json({ error: "Book not found" });
   }
 
-  await book.update(req.body);
-  res.json(book);
+  await book.update(request.body);
+  response.json(book);
   // try {
   //   const id = Number(request.params.id);
   //   const book = books.find((b) => b.id === id);
@@ -127,14 +159,14 @@ app.patch("/api/books/:id",async (request, response, next) => {
 // TODO: Workshop: find the book first, same as above, then call the instance
 // method that removes itself — no more findIndex/splice.
 app.delete("/api/books/:id",async (request, response, next) => {
-  const book = await Book.findByPk(req.params.id);
+  const book = await Book.findByPk(request.params.id);
 
   if (!book) {
-    return res.status(404).json({ error: "Book not found" });
+    return response.status(404).json({ error: "Book not found" });
   }
 
   await book.destroy();
-  res.status(204).send();
+  response.status(204).send();
   // try {
   //   const id = Number(request.params.id);
   //   const indexToDelete = books.findIndex((b) => b.id === id);
